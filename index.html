@@ -1100,6 +1100,7 @@ if (portraitSrc) {
   img.addEventListener('error', () => {
     portraitBox.innerHTML = getPortraitSVG(npc.portrait);
  { once: true });
+  })
   portraitBox.appendChild(img);
 } else {
   portraitBox.innerHTML = getPortraitSVG(npc.portrait);
