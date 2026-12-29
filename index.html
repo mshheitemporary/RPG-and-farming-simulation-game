@@ -870,9 +870,9 @@
     }
 
     /*************************************************************************
-- 5. PORTRAIT SVG GENERATOR (Stardew-style Character Portraits)
+- 5. PORTRAIT SVG GENERATOR (Stardew-style Character portrait)
      *************************************************************************/
-    function getPortraitSVG(type) {
+    function getportraitVG(type) {
       const configs = {
         mage: { bg: '#312e81', cloak: '#6366f1', hair: '#3b82f6', hat: true, acc: '✨' },
         elder: { bg: '#14532d', cloak: '#15803d', hair: '#e2e8f0', hat: false, acc: '🍃' },
@@ -1090,19 +1090,19 @@
 
       const portraitBox = document.getElementById('npcPortraitBox');
       portraitBox.innerHTML = '';
-      const portraitSrc = PORTRAIT_PATHS[npc.portrait];
-      if (portraitSrc) {
+      const portraitrc = PORTRAIT_PATHS[npc.portrait];
+      if (portraitrc) {
         const img = document.createElement('img');
-        img.src = portraitSrc;
+        img.src = portraitrc;
         img.alt = npc.npc;
         img.className = 'w-full h-full object-cover';
         img.style.imageRendering = 'pixelated';
         img.addEventListener('error', () => {
-          portraitBox.innerHTML = getPortraitSVG(npc.portrait);
+          portraitBox.innerHTML = getportraitVG(npc.portrait);
         }, { once: true });
         portraitBox.appendChild(img);
       } else {
-        portraitBox.innerHTML = getPortraitSVG(npc.portrait);
+        portraitBox.innerHTML = getportraitVG(npc.portrait);
       }
 
       document.getElementById('npcNameBadge').textContent = npc.npc;
