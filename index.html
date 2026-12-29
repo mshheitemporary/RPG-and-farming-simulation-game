@@ -403,7 +403,7 @@
 
   <script>
     /*************************************************************************
-     * 1. SOUND ENGINE (Web Audio API - No external audio files needed)
+- 1. SOUND ENGINE (Web Audio API - No external audio files needed)
      *************************************************************************/
     const SoundFX = (() => {
       let ctx = null;
@@ -463,7 +463,7 @@
     })();
 
     /*************************************************************************
-     * 2. WORLD CONFIG, ZONES, PETS & DEFAULT QUESTIONS
+- 2. WORLD CONFIG, ZONES, PETS & DEFAULT QUESTIONS
      *************************************************************************/
     const WORLD_W = 2400;
     const WORLD_H = 1800;
@@ -687,7 +687,7 @@
     };
 
     /*************************************************************************
-     * 2.5 SPRITE ASSET LOADER (Auto-loads assets/*.png with fallback)
+- 2.5 SPRITE ASSET LOADER (Auto-loads assets/*.png with fallback)
      *************************************************************************/
     const SPRITE_PATHS = {
       player: './assets/sprites/player.png',
@@ -719,7 +719,7 @@
     }
 
     /*************************************************************************
-     * 3. GAME STATE
+- 3. GAME STATE
      *************************************************************************/
     const state = {
       timeIndex: 0, // 0: day, 1: dusk, 2: night
@@ -819,7 +819,7 @@
     }
 
     /*************************************************************************
-     * 4. DECORATIVE WORLD PROPS (Procedural Trees, Crystals, Lanterns)
+- 4. DECORATIVE WORLD PROPS (Procedural Trees, Crystals, Lanterns)
      *************************************************************************/
     const trees = [];
     const crystals = [];
@@ -870,7 +870,7 @@
     }
 
     /*************************************************************************
-     * 5. PORTRAIT SVG GENERATOR (Stardew-style Character Portraits)
+- 5. PORTRAIT SVG GENERATOR (Stardew-style Character Portraits)
      *************************************************************************/
     function getPortraitSVG(type) {
       const configs = {
@@ -913,7 +913,7 @@
     }
 
     /*************************************************************************
-     * 6. INPUT HANDLING (Keyboard + Virtual D-pad + Canvas Click)
+- 6. INPUT HANDLING (Keyboard + Virtual D-pad + Canvas Click)
      *************************************************************************/
     const keys = {};
     const touchDirs = { up: false, down: false, left: false, right: false };
@@ -991,7 +991,7 @@
     window.addEventListener('resize', resizeCanvas);
 
     /*************************************************************************
-     * 7. HELPER FUNCTIONS
+- 7. HELPER FUNCTIONS
      *************************************************************************/
     function getCurrentTimeId() {
       return TIME_MODES[state.timeIndex].id;
@@ -1059,7 +1059,7 @@
     }
 
     /*************************************************************************
-     * 8. DIALOGUE, QUIZ & SHOP LOGIC
+- 8. DIALOGUE, QUIZ & SHOP LOGIC
      *************************************************************************/
     function tryInteract() {
       if (state.nearbyNpc) {
@@ -1076,35 +1076,35 @@
       state.activeNpc = npc;
       state.dialogueOpen = true;
 
-const PORTRAIT_PATHS = {
-  mage: './assets/portraits/portrait_player.png',
-  elder: './assets/portraits/portrait_elder.png',
-  elf: './assets/portraits/portrait_elder.png',
-  professor: './assets/portraits/portrait_scholar.png',
-  librarian: './assets/portraits/portrait_scholar.png',
-  fairy: './assets/portraits/portrait_elder.png',
-  fisher: './assets/portraits/portrait_merchant.png',
-  oracle: './assets/portraits/portrait_elder.png',
-  shopkeeper: './assets/portraits/portrait_merchant.png'
-};
+      const PORTRAIT_PATHS = {
+        mage: './assets/portraits/portrait_player.png',
+        elder: './assets/portraits/portrait_elder.png',
+        elf: './assets/portraits/portrait_elder.png',
+        professor: './assets/portraits/portrait_scholar.png',
+        librarian: './assets/portraits/portrait_scholar.png',
+        fairy: './assets/portraits/portrait_elder.png',
+        fisher: './assets/portraits/portrait_merchant.png',
+        oracle: './assets/portraits/portrait_elder.png',
+        shopkeeper: './assets/portraits/portrait_merchant.png'
+      };
 
-const portraitBox = document.getElementById('npcPortraitBox');
-portraitBox.innerHTML = '';
-const portraitSrc = PORTRAIT_PATHS[npc.portrait];
-if (portraitSrc) {
-  const img = document.createElement('img');
-  img.src = portraitSrc;
-  img.alt = npc.npc;
-  img.className = 'w-full h-full object-cover';
-  img.style.imageRendering = 'pixelated';
-  img.addEventListener('error', () => {
-    portraitBox.innerHTML = getPortraitSVG(npc.portrait);
- },{ once: true });
-  portraitBox.appendChild(img);
-} else {
-  portraitBox.innerHTML = getPortraitSVG(npc.portrait);
-}
-}
+      const portraitBox = document.getElementById('npcPortraitBox');
+      portraitBox.innerHTML = '';
+      const portraitSrc = PORTRAIT_PATHS[npc.portrait];
+      if (portraitSrc) {
+        const img = document.createElement('img');
+        img.src = portraitSrc;
+        img.alt = npc.npc;
+        img.className = 'w-full h-full object-cover';
+        img.style.imageRendering = 'pixelated';
+        img.addEventListener('error', () => {
+          portraitBox.innerHTML = getPortraitSVG(npc.portrait);
+        }, { once: true });
+        portraitBox.appendChild(img);
+      } else {
+        portraitBox.innerHTML = getPortraitSVG(npc.portrait);
+      }
+
       document.getElementById('npcNameBadge').textContent = npc.npc;
       document.getElementById('npcMetaBadge').textContent = (ZONES[npc.zone]?.name || '魔法世界');
       const alreadyDone = state.answeredIds.includes(npc.id);
@@ -1253,7 +1253,7 @@ if (portraitSrc) {
     }
 
     /*************************************************************************
-     * 9. TEACHER QUESTION MANAGER (Single Add + CSV Import/Export)
+- 9. TEACHER QUESTION MANAGER (Single Add + CSV Import/Export)
      *************************************************************************/
     function openTeacherModal() {
       SoundFX.click();
@@ -1470,7 +1470,7 @@ if (portraitSrc) {
     }
 
     /*************************************************************************
-     * 10. UPDATE & RENDER LOOP
+- 10. UPDATE & RENDER LOOP
      *************************************************************************/
     let lastTime = 0;
 
@@ -2070,7 +2070,7 @@ if (portraitSrc) {
     }
 
     /*************************************************************************
-     * 11. BOOTSTRAP & UI LISTENERS
+- 11. BOOTSTRAP & UI LISTENERS
      *************************************************************************/
     window.onload = function () {
       resizeCanvas();
