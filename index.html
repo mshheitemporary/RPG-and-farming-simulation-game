@@ -1,0 +1,2087 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>魔法陣文字探險 - 小四中文科奇幻 RPG</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Zen Maru Gothic for charming fantasy readability -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #161829;
+      font-family: 'Noto Sans TC', sans-serif;
+    }
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    /* Stardew / Fantasy Parchment Panel */
+    .parchment-panel {
+      background: linear-gradient(180deg, #fff9ea 0%, #f5e6c4 100%);
+      border: 4px solid #8a5a2b;
+      box-shadow:
+        0 0 0 2px #d8b26e inset,
+        0 10px 25px rgba(0, 0, 0, 0.55);
+      color: #3d2410;
+    }
+    .fantasy-hud {
+      background: rgba(24, 22, 42, 0.82);
+      border: 2px solid #d4af37;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 12px rgba(212, 175, 55, 0.25) inset;
+      backdrop-filter: blur(6px);
+    }
+    .btn-fantasy {
+      background: linear-gradient(180deg, #ffe08a 0%, #d49b27 100%);
+      border: 2px solid #754a0e;
+      color: #3b2004;
+      box-shadow: 0 3px 0 #754a0e, 0 4px 10px rgba(0,0,0,0.3);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+    .btn-fantasy:hover {
+      filter: brightness(1.06);
+    }
+    .btn-fantasy:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #754a0e;
+    }
+    .btn-option {
+      background: linear-gradient(180deg, #ffffff 0%, #f3e8d2 100%);
+      border: 2px solid #9c6b35;
+      color: #3a2310;
+      box-shadow: 0 3px 0 #8a5a2b;
+      transition: all 0.12s ease;
+    }
+    .btn-option:hover:not(:disabled) {
+      background: linear-gradient(180deg, #fff5d6 0%, #ffe6a8 100%);
+      border-color: #d49b27;
+      transform: translateY(-1px);
+    }
+    .btn-option:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #8a5a2b;
+    }
+    .btn-option.correct {
+      background: linear-gradient(180deg, #bbf7d0 0%, #4ade80 100%);
+      border-color: #15803d;
+      color: #052e16;
+      box-shadow: 0 3px 0 #15803d;
+    }
+    .btn-option.wrong {
+      background: linear-gradient(180deg, #fecaca 0%, #f87171 100%);
+      border-color: #991b1b;
+      color: #450a0a;
+      box-shadow: 0 3px 0 #991b1b;
+    }
+    .dpad-btn {
+      background: rgba(255, 248, 224, 0.22);
+      border: 2px solid rgba(212, 175, 55, 0.65);
+      color: #fff6d6;
+      backdrop-filter: blur(4px);
+      touch-action: none;
+    }
+    .dpad-btn:active, .dpad-btn.active {
+      background: rgba(212, 175, 55, 0.55);
+      transform: scale(0.94);
+    }
+    /* Custom scrollbar inside modals */
+    .fantasy-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .fantasy-scroll::-webkit-scrollbar-track {
+      background: rgba(138, 90, 43, 0.15);
+      border-radius: 99px;
+    }
+    .fantasy-scroll::-webkit-scrollbar-thumb {
+      background: #9c6b35;
+      border-radius: 99px;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .animate-float {
+      animation: floatSlow 2.6s ease-in-out infinite;
+    }
+    /* Allow text selection inside teacher inputs */
+    input, textarea, select {
+      user-select: text !important;
+      -webkit-user-select: text !important;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <!-- Main Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Floating Toast Message -->
+  <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- Top-Left HUD: Title, Zone, Teacher Mode -->
+  <div class="fixed top-3 left-3 z-20 flex flex-col gap-2 max-w-[46vw] sm:max-w-xs">
+    <div class="fantasy-hud rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-amber-100">
+      <div class="flex items-center gap-2">
+        <span class="text-lg sm:text-xl">🔮</span>
+        <h1 class="font-black text-sm sm:text-base tracking-wide text-amber-200 leading-tight">魔法陣文字探險</h1>
+      </div>
+      <div class="mt-1 flex items-center gap-1.5 text-xs sm:text-sm text-emerald-200 font-bold">
+        <span>📍</span>
+        <span id="zoneLabel">中央魔法陣廣場</span>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-1.5">
+      <button id="teacherBtn" class="fantasy-hud rounded-xl px-2.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-900/50 active:scale-95 transition flex items-center gap-1">
+        <span>📝</span><span>教師題庫</span>
+      </button>
+      <button id="muteBtn" class="fantasy-hud rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/50 active:scale-95 transition flex items-center gap-1" title="開關音效">
+        <span id="muteIcon">🔊</span>
+      </button>
+      <button id="togglePadBtn" class="fantasy-hud rounded-xl px-2.5 py-1.5 text-xs font-bold text-purple-200 hover:bg-purple-900/50 active:scale-95 transition flex items-center gap-1 sm:hidden" title="顯示/隱藏虛擬掣">
+        <span>🎮</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Top-Right HUD: Time, Coins, Score, Shop, Mini-map -->
+  <div class="fixed top-3 right-3 z-20 flex flex-col items-end gap-2">
+    <div class="fantasy-hud rounded-2xl px-3 py-2 text-amber-100 flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+      <!-- Time Toggle Button -->
+      <button id="timeToggleBtn" class="bg-indigo-950/90 hover:bg-indigo-900 border border-amber-400/70 rounded-xl px-2.5 py-1 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition active:scale-95" title="點擊切換時段">
+        <span id="timeIcon">☀️</span>
+        <span id="timeLabel">朝早</span>
+      </button>
+      <!-- Coins -->
+      <div class="flex items-center gap-1 font-black text-amber-300 text-xs sm:text-sm">
+        <span>🪙</span>
+        <span id="coinLabel">0</span>
+      </div>
+      <!-- Progress -->
+      <div class="flex items-center gap-1 font-bold text-emerald-300 text-xs sm:text-sm" title="已答對題數">
+        <span>⭐</span>
+        <span id="progressLabel">0/0</span>
+      </div>
+      <!-- Pet Shop Shortcut -->
+      <button id="shopBtn" class="btn-fantasy rounded-xl px-2.5 py-1 text-xs sm:text-sm font-black flex items-center gap-1">
+        <span>🐾</span>
+        <span class="hidden sm:inline">靈獸店</span>
+        <span id="petCountBadge" class="bg-amber-900/80 text-amber-100 rounded-full px-1.5 text-[11px]">0</span>
+      </button>
+    </div>
+
+    <!-- Mini-map -->
+    <div class="fantasy-hud rounded-2xl p-1.5 hidden sm:block">
+      <canvas id="minimapCanvas" width="176" height="132" class="rounded-xl block bg-[#182230]"></canvas>
+    </div>
+  </div>
+
+  <!-- On-Screen Controls for iPad / Touch Devices -->
+  <div id="touchControls" class="fixed bottom-4 left-4 right-4 z-10 pointer-events-none flex items-end justify-between">
+    <!-- Virtual D-Pad -->
+    <div class="pointer-events-auto grid grid-cols-3 gap-1.5 w-32 h-32 sm:w-36 sm:h-36">
+      <div></div>
+      <button class="dpad-btn rounded-xl flex items-center justify-center text-xl font-bold" data-dir="up">▲</button>
+      <div></div>
+      <button class="dpad-btn rounded-xl flex items-center justify-center text-xl font-bold" data-dir="left">◀</button>
+      <div class="rounded-xl bg-amber-300/10 border border-amber-300/20"></div>
+      <button class="dpad-btn rounded-xl flex items-center justify-center text-xl font-bold" data-dir="right">▶</button>
+      <div></div>
+      <button class="dpad-btn rounded-xl flex items-center justify-center text-xl font-bold" data-dir="down">▼</button>
+      <div></div>
+    </div>
+
+    <!-- Interact Button -->
+    <button id="interactBtn" class="pointer-events-auto btn-fantasy rounded-full w-20 h-20 sm:w-24 sm:h-24 flex flex-col items-center justify-center font-black text-sm sm:text-base shadow-2xl opacity-75 transition-opacity">
+      <span class="text-2xl">✨</span>
+      <span>對話</span>
+    </button>
+  </div>
+
+  <!-- Small Tip Banner (Bottom Center) -->
+  <div id="hintBanner" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:flex items-center gap-2 fantasy-hud rounded-full px-4 py-1 text-xs text-amber-100/90">
+    <span>鍵盤 <kbd class="px-1.5 py-0.5 rounded bg-amber-200/20 font-bold">WASD / 方向鍵</kbd> 移動</span>
+    <span>•</span>
+    <span><kbd class="px-1.5 py-0.5 rounded bg-amber-200/20 font-bold">E / 空白鍵</kbd> 或直接點擊 NPC 對話</span>
+  </div>
+
+  <!-- Stardew-Style Dialogue & Quiz Modal -->
+  <div id="dialogueModal" class="fixed inset-0 z-40 hidden items-end justify-center p-2 sm:p-5 bg-black/35 backdrop-blur-[2px]">
+    <div class="parchment-panel w-full max-w-3xl rounded-3xl p-3 sm:p-5 relative">
+      <button id="closeDialogueBtn" class="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-red-700 hover:bg-red-600 text-white font-black border-2 border-amber-200 shadow-lg flex items-center justify-center">✕</button>
+      
+      <div class="flex flex-col sm:flex-row gap-3 sm:gap-5 items-stretch">
+        <!-- NPC Portrait Frame -->
+        <div class="flex sm:flex-col items-center justify-start sm:justify-center gap-3 sm:gap-2 sm:w-36 shrink-0 bg-[#ead2a2] border-2 border-[#a8753c] rounded-2xl p-2 sm:p-3">
+          <div id="npcPortraitBox" class="w-16 h-16 sm:w-24 sm:h-24 rounded-xl bg-gradient-to-b from-indigo-950 to-slate-800 border-2 border-amber-600 flex items-center justify-center overflow-hidden shadow-inner shrink-0">
+            <!-- SVG Portrait Injected by JS -->
+          </div>
+          <div class="text-left sm:text-center">
+            <div id="npcNameBadge" class="font-black text-base sm:text-lg text-[#4a280a] leading-tight">NPC</div>
+            <div id="npcMetaBadge" class="text-xs font-bold text-[#7c4d1f] mt-0.5">區域</div>
+            <div id="npcRewardBadge" class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-amber-300/60 border border-amber-700/40 text-xs font-black text-[#4a280a]">
+              <span>🪙</span><span id="npcRewardText">+20</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Question & Options Area -->
+        <div class="flex-1 flex flex-col justify-between gap-3">
+          <div>
+            <div id="dialogueGreeting" class="text-xs sm:text-sm font-bold text-[#855422] mb-1"></div>
+            <div id="questionText" class="text-base sm:text-xl font-black text-[#2e1808] leading-snug bg-white/60 border border-[#d6b37f] rounded-2xl p-3"></div>
+          </div>
+
+          <div id="optionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+          <div id="feedbackBox" class="hidden rounded-xl px-3 py-2 text-sm font-bold"></div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span id="timeConditionBadge" class="text-xs font-bold text-[#6e451e]"></span>
+            <button id="dialogueActionBtn" class="hidden btn-fantasy rounded-xl px-4 py-1.5 text-sm font-black">繼續探險</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summoning Shop Modal (靈獸召喚商店) -->
+  <div id="shopModal" class="fixed inset-0 z-40 hidden items-center justify-center p-3 bg-black/55 backdrop-blur-sm">
+    <div class="parchment-panel w-full max-w-2xl max-h-[90vh] rounded-3xl p-4 sm:p-6 flex flex-col relative">
+      <button id="closeShopBtn" class="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-red-700 hover:bg-red-600 text-white font-black border-2 border-amber-200 shadow-lg flex items-center justify-center">✕</button>
+      
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 border-b-2 border-[#d4af77] pb-2">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-[#3d2108] flex items-center gap-2">
+            <span>🔮</span><span>靈獸召喚商店</span>
+          </h2>
+          <p class="text-xs sm:text-sm font-bold text-[#75491e]">答啱問題賺金幣，召喚可愛魔物跟住你一齊探險！</p>
+        </div>
+        <div class="bg-[#3d2410] text-amber-300 rounded-2xl px-3 py-1.5 font-black text-base flex items-center gap-1.5 border-2 border-amber-500">
+          <span>🪙</span><span id="shopCoinLabel">0</span>
+        </div>
+      </div>
+
+      <div id="petGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto fantasy-scroll pr-1 pb-1">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Teacher Passcode & Question Manager Modal -->
+  <div id="teacherModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 bg-black/65 backdrop-blur-sm">
+    <div class="parchment-panel w-full max-w-4xl max-h-[92vh] rounded-3xl p-4 sm:p-6 flex flex-col relative">
+      <button id="closeTeacherBtn" class="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-red-700 hover:bg-red-600 text-white font-black border-2 border-amber-200 shadow-lg flex items-center justify-center">✕</button>
+
+      <!-- Passcode Gate -->
+      <div id="teacherGate" class="py-8 flex flex-col items-center gap-3 text-center">
+        <div class="text-4xl">🔐</div>
+        <h2 class="text-xl font-black text-[#3d2108]">教師題庫管理</h2>
+        <p class="text-sm font-bold text-[#75491e]">請輸入教師密碼（預設示範密碼：<span class="font-black text-indigo-800">1234</span>）</p>
+        <input id="teacherPinInput" type="password" inputmode="numeric" placeholder="輸入密碼" class="w-44 text-center text-lg font-black rounded-xl border-2 border-[#9c6b35] bg-white px-3 py-2 focus:outline-none focus:border-indigo-700" />
+        <button id="teacherUnlockBtn" class="btn-fantasy rounded-xl px-6 py-2 font-black text-sm">解鎖管理介面</button>
+      </div>
+
+      <!-- Manager Content -->
+      <div id="teacherContent" class="hidden flex-col gap-3 overflow-hidden h-full">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#d4af77] pb-2">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-[#3d2108]">📝 教師自訂題庫（即時同步到地圖 NPC）</h2>
+            <p class="text-xs font-bold text-[#75491e]">修改會自動儲存於本機瀏覽器，學生重開網頁亦會保留最新題目。</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button id="exportCsvBtn" class="rounded-xl px-3 py-1.5 text-xs font-black bg-emerald-700 hover:bg-emerald-600 text-white">⬇ 匯出 CSV</button>
+            <button id="resetDefaultBtn" class="rounded-xl px-3 py-1.5 text-xs font-black bg-amber-800 hover:bg-amber-700 text-white">↺ 重設預設題庫</button>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex gap-2">
+          <button data-tab="list" class="teacher-tab rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black bg-[#3d2410] text-amber-200">現有題目 (<span id="qCountSpan">0</span>)</button>
+          <button data-tab="add" class="teacher-tab rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black bg-[#e2c693] text-[#3d2410]">＋ 新增一題</button>
+          <button data-tab="csv" class="teacher-tab rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black bg-[#e2c693] text-[#3d2410]">📋 批量貼上 CSV</button>
+        </div>
+
+        <!-- Tab 1: List -->
+        <div id="tabList" class="overflow-y-auto fantasy-scroll pr-1 max-h-[56vh] flex flex-col gap-2">
+          <!-- Rendered by JS -->
+        </div>
+
+        <!-- Tab 2: Add Single Question -->
+        <div id="tabAdd" class="hidden overflow-y-auto fantasy-scroll pr-1 max-h-[56vh]">
+          <form id="addQuestionForm" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm font-bold">
+            <label class="flex flex-col gap-1">
+              <span>區域</span>
+              <select id="fZone" class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5">
+                <option value="plaza">中央魔法陣廣場</option>
+                <option value="forest">古樹符文森林</option>
+                <option value="academy">星光水晶書院</option>
+                <option value="lake">夢幻翡翠湖畔</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span>出現時段</span>
+              <select id="fTime" class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5">
+                <option value="all">全天候</option>
+                <option value="day">朝早</option>
+                <option value="dusk">黃昏</option>
+                <option value="night">夜晚</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span>NPC 名稱</span>
+              <input id="fNpc" required placeholder="例如：森之長老" class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span>金幣獎勵</span>
+              <input id="fCoins" type="number" min="5" max="200" value="25" class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5" />
+            </label>
+            <label class="flex flex-col gap-1 sm:col-span-2">
+              <span>題目內容</span>
+              <input id="fQuestion" required placeholder="輸入小四中文題目..." class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5" />
+            </label>
+            <label class="flex flex-col gap-1"><span>選項 A</span><input id="fOptA" required class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5" /></label>
+            <label class="flex flex-col gap-1"><span>選項 B</span><input id="fOptB" required class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5" /></label>
+            <label class="flex flex-col gap-1"><span>選項 C</span><input id="fOptC" required class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5" /></label>
+            <label class="flex flex-col gap-1"><span>選項 D</span><input id="fOptD" required class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5" /></label>
+            <label class="flex flex-col gap-1">
+              <span>正確答案</span>
+              <select id="fAnswer" class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5">
+                <option value="0">A</option>
+                <option value="1">B</option>
+                <option value="2">C</option>
+                <option value="3">D</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span>答錯時提示</span>
+              <input id="fHint" placeholder="俾學生少少溫馨提示" class="rounded-lg border-2 border-[#9c6b35] bg-white px-2 py-1.5" />
+            </label>
+            <div class="sm:col-span-2 flex justify-end pt-1">
+              <button type="submit" class="btn-fantasy rounded-xl px-5 py-2 font-black text-sm">＋ 加入題庫</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Tab 3: Bulk CSV Import -->
+        <div id="tabCsv" class="hidden flex-col gap-2 max-h-[56vh] overflow-y-auto fantasy-scroll">
+          <div class="text-xs font-bold text-[#5c3614] bg-amber-100/80 border border-[#c89d58] rounded-xl p-2.5">
+            每行一題，用逗號分隔：<br>
+            <code class="text-indigo-900 font-black">區域,時段,NPC名稱,題目,選項A,選項B,選項C,選項D,答案(A/B/C/D),金幣,提示</code><br>
+            <span class="text-[#7a4b1e]">區域可填：中央魔法陣廣場 / 古樹符文森林 / 星光水晶書院 / 夢幻翡翠湖畔（或 plaza/forest/academy/lake）｜時段可填：全天候 / 朝早 / 黃昏 / 夜晚</span>
+          </div>
+          <div class="flex gap-2">
+            <button id="fillCsvSampleBtn" class="rounded-lg px-3 py-1 text-xs font-black bg-indigo-700 hover:bg-indigo-600 text-white">填入範例格式</button>
+            <label class="flex items-center gap-1.5 text-xs font-bold text-[#3d2410] ml-auto">
+              <input id="csvReplaceCheckbox" type="checkbox" class="rounded" />
+              <span>覆蓋原有全部題目</span>
+            </label>
+          </div>
+          <textarea id="csvTextarea" rows="7" placeholder="將 Excel 或 CSV 題目貼上到這裡..." class="w-full rounded-xl border-2 border-[#9c6b35] bg-white p-2.5 text-xs font-mono focus:outline-none focus:border-indigo-700"></textarea>
+          <div class="flex justify-end">
+            <button id="importCsvBtn" class="btn-fantasy rounded-xl px-5 py-2 font-black text-sm">⬆ 立即匯入題庫</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. SOUND ENGINE (Web Audio API - No external audio files needed)
+     *************************************************************************/
+    const SoundFX = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function ensureCtx() {
+        if (muted) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, duration, type = 'sine', vol = 0.08, delay = 0) {
+        const c = ensureCtx();
+        if (!c) return;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, c.currentTime + delay);
+        gain.gain.setValueAtTime(0.0001, c.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(vol, c.currentTime + delay + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(c.currentTime + delay);
+        osc.stop(c.currentTime + delay + duration + 0.03);
+      }
+
+      return {
+        toggleMute() {
+          muted = !muted;
+          return muted;
+        },
+        click() {
+          playTone(520, 0.07, 'triangle', 0.06);
+        },
+        correct() {
+          playTone(523.25, 0.16, 'triangle', 0.09, 0);
+          playTone(659.25, 0.16, 'triangle', 0.09, 0.09);
+          playTone(783.99, 0.22, 'triangle', 0.09, 0.18);
+          playTone(1046.5, 0.35, 'sine', 0.08, 0.28);
+        },
+        wrong() {
+          playTone(260, 0.16, 'sawtooth', 0.05, 0);
+          playTone(210, 0.22, 'sawtooth', 0.05, 0.12);
+        },
+        summon() {
+          const notes = [440, 554.37, 659.25, 880, 1108.73];
+          notes.forEach((n, idx) => playTone(n, 0.24, 'sine', 0.07, idx * 0.07));
+        }
+      };
+    })();
+
+    /*************************************************************************
+     * 2. WORLD CONFIG, ZONES, PETS & DEFAULT QUESTIONS
+     *************************************************************************/
+    const WORLD_W = 2400;
+    const WORLD_H = 1800;
+
+    const ZONES = {
+      plaza: {
+        id: 'plaza',
+        name: '中央魔法陣廣場',
+        x: 760, y: 560, w: 880, h: 680,
+        cx: 1200, cy: 900,
+        color: '#a884d8'
+      },
+      forest: {
+        id: 'forest',
+        name: '古樹符文森林',
+        x: 0, y: 0, w: 960, h: 880,
+        cx: 480, cy: 440,
+        color: '#4ade80'
+      },
+      academy: {
+        id: 'academy',
+        name: '星光水晶書院',
+        x: 1440, y: 0, w: 960, h: 880,
+        cx: 1920, cy: 440,
+        color: '#60a5fa'
+      },
+      lake: {
+        id: 'lake',
+        name: '夢幻翡翠湖畔',
+        x: 200, y: 1120, w: 2000, h: 680,
+        cx: 1200, cy: 1460,
+        color: '#2dd4bf'
+      }
+    };
+
+    const TIME_MODES = [
+      { id: 'day', label: '朝早', icon: '☀️', overlay: 'rgba(255, 248, 220, 0.05)', glowAlpha: 0.28 },
+      { id: 'dusk', label: '黃昏', icon: '🌇', overlay: 'rgba(195, 92, 52, 0.26)', glowAlpha: 0.65 },
+      { id: 'night', label: '夜晚', icon: '🌙', overlay: 'rgba(14, 18, 52, 0.56)', glowAlpha: 0.95 }
+    ];
+
+    const PET_CATALOG = [
+      {
+        id: 'slime',
+        name: '藍波史萊姆',
+        cost: 30,
+        desc: '軟綿綿又彈性十足嘅水屬性小夥伴。',
+        color: '#38bdf8',
+        accent: '#e0f2fe',
+        bounce: 'hop'
+      },
+      {
+        id: 'cat',
+        name: '星光小貓',
+        cost: 50,
+        desc: '額頭上有星星記號，最鍾意同你一齊散步。',
+        color: '#a78bfa',
+        accent: '#fef08a',
+        bounce: 'hop'
+      },
+      {
+        id: 'dragon',
+        name: '火焰小龍',
+        cost: 80,
+        desc: '會噴出細細粒魔法火花嘅可愛小幼龍。',
+        color: '#fb7185',
+        accent: '#fde047',
+        bounce: 'float'
+      },
+      {
+        id: 'cloud',
+        name: '雲朵精靈',
+        cost: 100,
+        desc: '識得喺半空中飄浮，夜晚會發出柔光。',
+        color: '#f8fafc',
+        accent: '#bae6fd',
+        bounce: 'float'
+      },
+      {
+        id: 'shiba',
+        name: '黃金柴犬',
+        cost: 120,
+        desc: '戴住魔法領巾嘅忠誠柴犬，活力滿滿！',
+        color: '#f59e0b',
+        accent: '#fef3c7',
+        bounce: 'hop'
+      },
+      {
+        id: 'owl',
+        name: '守護貓頭鷹',
+        cost: 150,
+        desc: '星光書院嘅知識守護者，陪你攻克所有難題！',
+        color: '#6366f1',
+        accent: '#fde68a',
+        bounce: 'float'
+      }
+    ];
+
+    const DEFAULT_QUESTIONS = [
+      {
+        id: 'q1',
+        zone: 'plaza',
+        time: 'all',
+        npc: '星象法師',
+        question: '下列哪一個成語是用來形容「做事非常認真，一點也不馬虎」？',
+        options: ['一絲不苟', '半途而廢', '畫蛇添足', '馬馬虎虎'],
+        answer: 0,
+        coins: 25,
+        hint: '「苟」的意思是草率、隨便。',
+        portrait: 'mage'
+      },
+      {
+        id: 'q2',
+        zone: 'forest',
+        time: 'all',
+        npc: '森之長老',
+        question: '「他每天都在努力溫習，終於在考試中取得好成績。」這句話最適合配搭哪個成語？',
+        options: ['水落石出', '守株待兔', '熟能生巧', '功夫不負有心人'],
+        answer: 3,
+        coins: 30,
+        hint: '想想努力付出之後終於得到回報的意思。',
+        portrait: 'elder'
+      },
+      {
+        id: 'q3',
+        zone: 'forest',
+        time: 'day',
+        npc: '精靈學徒',
+        question: '下列哪一組詞語是「反義詞」？',
+        options: ['美麗 — 漂亮', '快樂 — 高興', '謙虛 — 驕傲', '安靜 — 寧靜'],
+        answer: 2,
+        coins: 25,
+        hint: '「反義詞」是指意思完全相反的一對詞語。',
+        portrait: 'elf'
+      },
+      {
+        id: 'q4',
+        zone: 'academy',
+        time: 'all',
+        npc: '水晶教授',
+        question: '「天空上的白雲像一隻隻可愛的小綿羊。」這句運用了哪一種修辭手法？',
+        options: ['比喻', '排比', '擬人', '反問'],
+        answer: 0,
+        coins: 30,
+        hint: '留意句子中有沒有用「像」來把兩樣東西作比較。',
+        portrait: 'professor'
+      },
+      {
+        id: 'q5',
+        zone: 'academy',
+        time: 'dusk',
+        npc: '書院司書',
+        question: '找出下面詞語中有「錯別字」的一組：',
+        options: ['勇敢前進', '再接再勵', '聚精會神', '春暖花開'],
+        answer: 1,
+        coins: 35,
+        hint: '留意「再接再口」最後一個字，是「厲」害的厲，還是鼓「勵」的勵呢？',
+        portrait: 'librarian'
+      },
+      {
+        id: 'q6',
+        zone: 'lake',
+        time: 'all',
+        npc: '湖畔仙子',
+        question: '「你今天為甚麼沒有帶雨傘呢（ ）」括號內應填入甚麼標點符號？',
+        options: ['句號（。）', '感嘆號（！）', '問號（？）', '逗號（，）'],
+        answer: 2,
+        coins: 25,
+        hint: '句子中有「為甚麼」，這是一句疑問句呢！',
+        portrait: 'fairy'
+      },
+      {
+        id: 'q7',
+        zone: 'lake',
+        time: 'night',
+        npc: '月光漁夫',
+        question: '「妹妹一邊聽音樂，＿＿＿＿畫圖畫。」橫線上應填上甚麼關聯詞？',
+        options: ['因為', '所以', '雖然', '一邊'],
+        answer: 3,
+        coins: 35,
+        hint: '表示兩件事情同時進行，會用「一邊……一邊……」。',
+        portrait: 'fisher'
+      },
+      {
+        id: 'q8',
+        zone: 'plaza',
+        time: 'night',
+        npc: '夜空占卜師',
+        question: '「小鳥在樹枝上開心地唱著歌。」這句話把小鳥當作人一樣會唱歌，是用了甚麼修辭手法？',
+        options: ['擬人', '誇張', '比喻', '設問'],
+        answer: 0,
+        coins: 35,
+        hint: '把動物當成有人的動作或情感。',
+        portrait: 'oracle'
+      }
+    ];
+
+    // Pre-defined NPC slots around each zone so custom questions automatically place cleanly
+    const NPC_SLOTS = {
+      plaza: [
+        { x: 1020, y: 780 }, { x: 1380, y: 780 }, { x: 1060, y: 1040 }, { x: 1360, y: 1040 },
+        { x: 910, y: 900 }, { x: 1490, y: 900 }
+      ],
+      forest: [
+        { x: 460, y: 360 }, { x: 640, y: 520 }, { x: 280, y: 560 }, { x: 520, y: 690 },
+        { x: 320, y: 260 }, { x: 700, y: 280 }
+      ],
+      academy: [
+        { x: 1880, y: 340 }, { x: 1700, y: 520 }, { x: 2080, y: 520 }, { x: 1920, y: 660 },
+        { x: 1720, y: 260 }, { x: 2120, y: 260 }
+      ],
+      lake: [
+        { x: 960, y: 1320 }, { x: 1440, y: 1320 }, { x: 660, y: 1360 }, { x: 1760, y: 1380 },
+        { x: 1200, y: 1300 }, { x: 540, y: 1520 }
+      ]
+    };
+
+    const STORAGE_KEYS = {
+      questions: 'magic_rpg_questions_v1',
+      save: 'magic_rpg_save_v1'
+    };
+
+    /*************************************************************************
+     * 2.5 SPRITE ASSET LOADER (Auto-loads assets/*.png with fallback)
+     *************************************************************************/
+    const SPRITE_PATHS = {
+      player: './assets/sprites/player.png',
+      elder: './assets/sprites/npc_elder.png',
+      shopkeeper: './assets/sprites/npc_merchant.png',
+      professor: './assets/sprites/npc_scholar.png',
+      mage: './assets/sprites/npc_scholar.png',
+      librarian: './assets/sprites/npc_scholar.png',
+      elf: './assets/sprites/npc_elder.png',
+      fairy: './assets/sprites/npc_elder.png',
+      fisher: './assets/sprites/npc_merchant.png',
+      oracle: './assets/sprites/npc_elder.png',
+      slime: './assets/monsters/slime.png',
+      cat: './assets/monsters/cat.png',
+      dragon: './assets/monsters/dragon.png',
+      cloud: './assets/monsters/cloud.png',
+      shiba: './assets/monsters/shiba.png',
+      owl: './assets/monsters/owl.png'
+    };
+
+    const spriteCache = {};
+    function preloadSprites() {
+      Object.entries(SPRITE_PATHS).forEach(([key, src]) => {
+        const img = new Image();
+        img.src = src;
+        img.onload = () => { spriteCache[key] = img; };
+        img.onerror = () => { spriteCache[key] = null; };
+      });
+    }
+
+    /*************************************************************************
+     * 3. GAME STATE
+     *************************************************************************/
+    const state = {
+      timeIndex: 0, // 0: day, 1: dusk, 2: night
+      coins: 40, // Starter coins so students feel welcomed & close to their first pet
+      answeredIds: [],
+      ownedPets: [],
+      questions: [],
+      npcs: [],
+      shopNpc: {
+        id: 'shop_npc',
+        name: '靈獸商店店主',
+        x: 1200,
+        y: 660,
+        zone: 'plaza',
+        isShop: true,
+        portrait: 'shopkeeper'
+      },
+      player: {
+        x: 1200,
+        y: 950,
+        speed: 250,
+        dir: 'down',
+        walkCycle: 0,
+        moving: false,
+        history: [] // Position queue for pets following
+      },
+      camera: { x: 0, y: 0 },
+      particles: [],
+      ambientSparkles: [],
+      nearbyNpc: null,
+      activeNpc: null,
+      dialogueOpen: false,
+      shopOpen: false,
+      teacherOpen: false,
+      teacherUnlocked: false
+    };
+
+    function loadQuestions() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.questions);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            state.questions = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      state.questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+    }
+
+    function saveQuestions() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.questions, JSON.stringify(state.questions));
+      } catch (e) {}
+    }
+
+    function loadSaveData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.save);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (typeof data.coins === 'number') state.coins = data.coins;
+          if (Array.isArray(data.ownedPets)) state.ownedPets = data.ownedPets;
+          if (Array.isArray(data.answeredIds)) state.answeredIds = data.answeredIds;
+        }
+      } catch (e) {}
+    }
+
+    function saveGameData() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.save, JSON.stringify({
+          coins: state.coins,
+          ownedPets: state.ownedPets,
+          answeredIds: state.answeredIds
+        }));
+      } catch (e) {}
+    }
+
+    function rebuildNpcs() {
+      const zoneCounts = { plaza: 0, forest: 0, academy: 0, lake: 0 };
+      state.npcs = state.questions.map((q, idx) => {
+        const z = NPC_SLOTS[q.zone] ? q.zone : 'plaza';
+        const slots = NPC_SLOTS[z];
+        const i = zoneCounts[z]++;
+        const slot = slots[i % slots.length];
+        const offsetRing = Math.floor(i / slots.length) * 65;
+        return {
+          ...q,
+          x: slot.x + (offsetRing ? Math.cos(i) * offsetRing : 0),
+          y: slot.y + (offsetRing ? Math.sin(i) * offsetRing : 0),
+          bobOffset: idx * 1.1,
+          portrait: q.portrait || ['mage', 'elder', 'elf', 'professor', 'fairy', 'oracle'][idx % 6]
+        };
+      });
+      updateHUD();
+    }
+
+    /*************************************************************************
+     * 4. DECORATIVE WORLD PROPS (Procedural Trees, Crystals, Lanterns)
+     *************************************************************************/
+    const trees = [];
+    const crystals = [];
+    const lanterns = [];
+
+    function generateWorldProps() {
+      // Forest trees
+      const treeCoords = [
+        [130, 140], [270, 110], [440, 130], [630, 120], [820, 150],
+        [110, 320], [230, 380], [120, 560], [180, 740], [360, 760],
+        [780, 380], [850, 510], [620, 250], [400, 510], [740, 690],
+        [95, 920], [130, 1080], [2180, 960], [2250, 1120]
+      ];
+      treeCoords.forEach(([x, y], i) => {
+        trees.push({ x, y, scale: 0.85 + (i % 4) * 0.14, hue: i % 2 === 0 ? '#166534' : '#14532d' });
+      });
+
+      // Crystal Academy pillars
+      const crystalCoords = [
+        [1560, 180], [1800, 150], [2040, 150], [2240, 200],
+        [1560, 420], [2240, 440], [1600, 690], [2200, 700]
+      ];
+      crystalCoords.forEach(([x, y], i) => {
+        crystals.push({ x, y, size: 18 + (i % 3) * 5, phase: i * 0.9, color: i % 2 === 0 ? '#60a5fa' : '#c084fc' });
+      });
+
+      // Magical lanterns along pathways & plaza
+      const lanternCoords = [
+        [950, 680], [1450, 680], [950, 1120], [1450, 1120],
+        [740, 820], [1660, 820], [1200, 1210], [900, 1240],
+        [1500, 1240], [680, 560], [1740, 560]
+      ];
+      lanternCoords.forEach(([x, y], i) => {
+        lanterns.push({ x, y, phase: i * 1.2 });
+      });
+
+      // Floating ambient sparkles
+      for (let i = 0; i < 65; i++) {
+        state.ambientSparkles.push({
+          x: Math.random() * WORLD_W,
+          y: Math.random() * WORLD_H,
+          r: 1.5 + Math.random() * 2.5,
+          speed: 8 + Math.random() * 14,
+          phase: Math.random() * Math.PI * 2,
+          color: ['#fde68a', '#bae6fd', '#e9d5ff', '#a7f3d0'][i % 4]
+        });
+      }
+    }
+
+    /*************************************************************************
+     * 5. PORTRAIT SVG GENERATOR (Stardew-style Character Portraits)
+     *************************************************************************/
+    function getPortraitSVG(type) {
+      const configs = {
+        mage: { bg: '#312e81', cloak: '#6366f1', hair: '#3b82f6', hat: true, acc: '✨' },
+        elder: { bg: '#14532d', cloak: '#15803d', hair: '#e2e8f0', hat: false, acc: '🍃' },
+        elf: { bg: '#065f46', cloak: '#10b981', hair: '#fde047', hat: false, acc: '🌸' },
+        professor: { bg: '#1e3a8a', cloak: '#2563eb', hair: '#94a3b8', hat: true, acc: '📖' },
+        librarian: { bg: '#4c1d95', cloak: '#7c3aed', hair: '#f472b6', hat: false, acc: '🔖' },
+        fairy: { bg: '#0f766e', cloak: '#2dd4bf', hair: '#a5f3fc', hat: false, acc: '💧' },
+        fisher: { bg: '#1e293b', cloak: '#0284c7', hair: '#cbd5e1', hat: true, acc: '🌙' },
+        oracle: { bg: '#3b0764', cloak: '#9333ea', hair: '#e9d5ff', hat: true, acc: '🔮' },
+        shopkeeper: { bg: '#78350f', cloak: '#d97706', hair: '#fef08a', hat: true, acc: '🐾' }
+      };
+      const c = configs[type] || configs.mage;
+      return `
+        <svg viewBox="0 0 100 100" class="w-full h-full">
+          <rect width="100" height="100" fill="${c.bg}"/>
+          <circle cx="80" cy="20" r="14" fill="rgba(255,255,255,0.12)"/>
+          <!-- Cloak / Body -->
+          <path d="M18 100 C20 68, 80 68, 82 100 Z" fill="${c.cloak}" stroke="#1f2937" stroke-width="3"/>
+          <path d="M40 72 L50 92 L60 72" fill="#fde68a" opacity="0.85"/>
+          <!-- Head -->
+          <circle cx="50" cy="48" r="22" fill="#ffe0bd" stroke="#5c3a21" stroke-width="2.5"/>
+          <!-- Hair -->
+          <path d="M27 46 C27 25, 73 25, 73 46 C68 35, 32 35, 27 46 Z" fill="${c.hair}"/>
+          <!-- Eyes -->
+          <circle cx="42" cy="49" r="3" fill="#1e293b"/>
+          <circle cx="58" cy="49" r="3" fill="#1e293b"/>
+          <circle cx="43" cy="48" r="1" fill="#ffffff"/>
+          <circle cx="59" cy="48" r="1" fill="#ffffff"/>
+          <!-- Blush -->
+          <ellipse cx="36" cy="54" rx="4" ry="2" fill="#fca5a5" opacity="0.6"/>
+          <ellipse cx="64" cy="54" rx="4" ry="2" fill="#fca5a5" opacity="0.6"/>
+          <!-- Smile -->
+          <path d="M44 58 Q50 63 56 58" fill="none" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round"/>
+          ${c.hat ? `<path d="M20 34 L50 8 L80 34 Z" fill="${c.cloak}" stroke="#fde047" stroke-width="2.5"/><ellipse cx="50" cy="34" rx="34" ry="6" fill="${c.cloak}" stroke="#fde047" stroke-width="2"/>` : ''}
+          <text x="80" y="88" font-size="18" text-anchor="middle">${c.acc}</text>
+        </svg>
+      `;
+    }
+
+    /*************************************************************************
+     * 6. INPUT HANDLING (Keyboard + Virtual D-pad + Canvas Click)
+     *************************************************************************/
+    const keys = {};
+    const touchDirs = { up: false, down: false, left: false, right: false };
+
+    window.addEventListener('keydown', (e) => {
+      if (state.teacherOpen || state.shopOpen || state.dialogueOpen) {
+        if (e.key === 'Escape') {
+          closeAllModals();
+        }
+        return;
+      }
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (k === 'e' || k === ' ' || k === 'enter') {
+        e.preventDefault();
+        tryInteract();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    document.querySelectorAll('.dpad-btn').forEach((btn) => {
+      const dir = btn.dataset.dir;
+      const start = (e) => {
+        e.preventDefault();
+        touchDirs[dir] = true;
+        btn.classList.add('active');
+      };
+      const end = (e) => {
+        e.preventDefault();
+        touchDirs[dir] = false;
+        btn.classList.remove('active');
+      };
+      btn.addEventListener('touchstart', start, { passive: false });
+      btn.addEventListener('touchend', end, { passive: false });
+      btn.addEventListener('touchcancel', end, { passive: false });
+      btn.addEventListener('mousedown', start);
+      btn.addEventListener('mouseup', end);
+      btn.addEventListener('mouseleave', end);
+    });
+
+    document.getElementById('interactBtn').addEventListener('click', tryInteract);
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const minimapCanvas = document.getElementById('minimapCanvas');
+    const mctx = minimapCanvas.getContext('2d');
+
+    canvas.addEventListener('click', (e) => {
+      if (state.dialogueOpen || state.shopOpen || state.teacherOpen) return;
+      const rect = canvas.getBoundingClientRect();
+      const wx = e.clientX - rect.left + state.camera.x;
+      const wy = e.clientY - rect.top + state.camera.y;
+
+      // Check if clicking the Shop NPC or any visible NPC
+      const all = [state.shopNpc, ...getVisibleNpcs()];
+      for (const npc of all) {
+        const distClick = Math.hypot(wx - npc.x, wy - npc.y);
+        const distPlayer = Math.hypot(state.player.x - npc.x, state.player.y - npc.y);
+        if (distClick < 56 && distPlayer < 220) {
+          openNpc(npc);
+          return;
+        }
+      }
+    });
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    /*************************************************************************
+     * 7. HELPER FUNCTIONS
+     *************************************************************************/
+    function getCurrentTimeId() {
+      return TIME_MODES[state.timeIndex].id;
+    }
+
+    function getTimeLabel(timeId) {
+      if (timeId === 'day') return '朝早';
+      if (timeId === 'dusk') return '黃昏';
+      if (timeId === 'night') return '夜晚';
+      return '全天候';
+    }
+
+    function getZoneByPos(x, y) {
+      if (y > 1150) return ZONES.lake;
+      if (x >= 760 && x <= 1640 && y >= 560 && y <= 1240) return ZONES.plaza;
+      if (x < 1200) return ZONES.forest;
+      return ZONES.academy;
+    }
+
+    function getVisibleNpcs() {
+      const curTime = getCurrentTimeId();
+      return state.npcs.filter((n) => n.time === 'all' || n.time === curTime);
+    }
+
+    function showToast(msg, color = 'bg-indigo-950/90 text-amber-200 border-amber-400') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `px-4 py-2 rounded-2xl border-2 font-black text-sm shadow-xl transition-all duration-300 ${color}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-10px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2200);
+    }
+
+    function spawnBurst(x, y, color = '#fde047', count = 24) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 60 + Math.random() * 140;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 30,
+          life: 0.7 + Math.random() * 0.4,
+          maxLife: 1.1,
+          size: 3 + Math.random() * 4,
+          color
+        });
+      }
+    }
+
+    function updateHUD() {
+      const mode = TIME_MODES[state.timeIndex];
+      document.getElementById('timeIcon').textContent = mode.icon;
+      document.getElementById('timeLabel').textContent = mode.label;
+      document.getElementById('coinLabel').textContent = state.coins;
+      document.getElementById('shopCoinLabel').textContent = state.coins;
+      document.getElementById('petCountBadge').textContent = state.ownedPets.length;
+      const done = state.questions.filter((q) => state.answeredIds.includes(q.id)).length;
+      document.getElementById('progressLabel').textContent = `${done}/${state.questions.length}`;
+      const z = getZoneByPos(state.player.x, state.player.y);
+      document.getElementById('zoneLabel').textContent = z.name;
+    }
+
+    /*************************************************************************
+     * 8. DIALOGUE, QUIZ & SHOP LOGIC
+     *************************************************************************/
+    function tryInteract() {
+      if (state.nearbyNpc) {
+        openNpc(state.nearbyNpc);
+      }
+    }
+
+    function openNpc(npc) {
+      SoundFX.click();
+      if (npc.isShop) {
+        openShop();
+        return;
+      }
+      state.activeNpc = npc;
+      state.dialogueOpen = true;
+
+      document.getElementById('npcPortraitBox').innerHTML = getPortraitSVG(npc.portrait);
+      document.getElementById('npcNameBadge').textContent = npc.npc;
+      document.getElementById('npcMetaBadge').textContent = (ZONES[npc.zone]?.name || '魔法世界');
+      const alreadyDone = state.answeredIds.includes(npc.id);
+      document.getElementById('npcRewardText').textContent = alreadyDone ? '已完成 ✓' : `+${npc.coins} 金幣`;
+      document.getElementById('dialogueGreeting').textContent = alreadyDone
+        ? '你已經挑戰過呢題喇，想再溫習一次嗎？'
+        : `你好，小魔法師！答啱我嘅問題就可以獲得獎勵：`;
+      document.getElementById('questionText').textContent = npc.question;
+      document.getElementById('timeConditionBadge').textContent = `時段：${getTimeLabel(npc.time)}`;
+
+      const feedback = document.getElementById('feedbackBox');
+      feedback.className = 'hidden';
+      const actionBtn = document.getElementById('dialogueActionBtn');
+      actionBtn.classList.add('hidden');
+
+      const grid = document.getElementById('optionsGrid');
+      grid.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+      npc.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-option rounded-2xl px-3.5 py-2.5 text-left font-bold text-sm sm:text-base flex items-center gap-2.5';
+        btn.innerHTML = `<span class="w-6 h-6 rounded-full bg-amber-800/15 border border-amber-800/40 flex items-center justify-center text-xs font-black shrink-0">${letters[idx]}</span><span>${opt}</span>`;
+        btn.addEventListener('click', () => handleAnswer(npc, idx, btn));
+        grid.appendChild(btn);
+      });
+
+      const modal = document.getElementById('dialogueModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function handleAnswer(npc, idx, btnEl) {
+      const feedback = document.getElementById('feedbackBox');
+      const actionBtn = document.getElementById('dialogueActionBtn');
+      const buttons = document.querySelectorAll('#optionsGrid button');
+
+      if (idx === Number(npc.answer)) {
+        SoundFX.correct();
+        buttons.forEach((b) => (b.disabled = true));
+        btnEl.classList.add('correct');
+        spawnBurst(npc.x, npc.y - 20, '#fde047', 26);
+
+        const firstTime = !state.answeredIds.includes(npc.id);
+        if (firstTime) {
+          state.answeredIds.push(npc.id);
+          state.coins += Number(npc.coins || 20);
+          saveGameData();
+          updateHUD();
+          feedback.className = 'rounded-xl px-3 py-2 text-sm font-black bg-emerald-100 border-2 border-emerald-600 text-emerald-900';
+          feedback.textContent = `🎉 答啱咗！獲得 +${npc.coins} 金幣！`;
+          showToast(`✨ 答啱問題！+${npc.coins} 金幣`);
+        } else {
+          feedback.className = 'rounded-xl px-3 py-2 text-sm font-black bg-sky-100 border-2 border-sky-600 text-sky-900';
+          feedback.textContent = `👏 好叻呀！溫習答啱！`;
+        }
+        actionBtn.classList.remove('hidden');
+      } else {
+        SoundFX.wrong();
+        btnEl.classList.add('wrong');
+        btnEl.disabled = true;
+        feedback.className = 'rounded-xl px-3 py-2 text-sm font-bold bg-rose-100 border-2 border-rose-500 text-rose-900';
+        feedback.textContent = `💡 未啱喎，再試下啦！提示：${npc.hint || '細心睇清楚題目同選項！'}`;
+      }
+    }
+
+    function closeDialogue() {
+      state.dialogueOpen = false;
+      state.activeNpc = null;
+      const modal = document.getElementById('dialogueModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openShop() {
+      state.shopOpen = true;
+      renderShopGrid();
+      const modal = document.getElementById('shopModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      updateHUD();
+    }
+
+    function closeShop() {
+      state.shopOpen = false;
+      const modal = document.getElementById('shopModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderShopGrid() {
+      const grid = document.getElementById('petGrid');
+      grid.innerHTML = '';
+      PET_CATALOG.forEach((pet) => {
+        const owned = state.ownedPets.includes(pet.id);
+        const canAfford = state.coins >= pet.cost;
+        const card = document.createElement('div');
+        const hasSprite = Boolean(spriteCache[pet.id]);
+        const iconHtml = hasSprite
+          ? `<img src="${SPRITE_PATHS[pet.id]}" alt="${pet.name}" class="w-14 h-14 object-contain" style="image-rendering: pixelated;" />`
+          : `<span class="text-3xl">${getPetEmoji(pet.id)}</span>`;
+        card.className = 'rounded-2xl border-2 border-[#a8753c] bg-[#fff7e2] p-3 flex items-center gap-3 shadow-sm';
+        card.innerHTML = `
+          <div class="w-16 h-16 rounded-2xl border-2 border-amber-700/40 flex items-center justify-center shrink-0" style="background: radial-gradient(circle, ${pet.accent}, ${pet.color}55);">
+            ${iconHtml}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="font-black text-base text-[#3b2109]">${pet.name}</div>
+            <div class="text-xs font-bold text-[#75491e] leading-snug mt-0.5">${pet.desc}</div>
+            <div class="mt-2 flex items-center justify-between gap-2">
+              <span class="font-black text-xs text-amber-800">🪙 ${pet.cost} 金幣</span>
+              ${
+                owned
+                  ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-black">跟隨中 ✓</span>`
+                  : `<button class="buy-pet-btn rounded-lg px-3 py-1 text-xs font-black ${
+                      canAfford ? 'btn-fantasy' : 'bg-stone-300 text-stone-600 border border-stone-400 cursor-not-allowed'
+                    }" ${canAfford ? '' : 'disabled'}>召喚！</button>`
+              }
+            </div>
+          </div>
+        `;
+        const buyBtn = card.querySelector('.buy-pet-btn');
+        if (buyBtn && canAfford) {
+          buyBtn.addEventListener('click', () => {
+            state.coins -= pet.cost;
+            state.ownedPets.push(pet.id);
+            SoundFX.summon();
+            saveGameData();
+            updateHUD();
+            renderShopGrid();
+            spawnBurst(state.player.x, state.player.y, pet.color, 30);
+            showToast(`🐾 成功召喚「${pet.name}」！佢已經跟住你啦！`, 'bg-purple-950/95 text-amber-200 border-purple-400');
+          });
+        }
+        grid.appendChild(card);
+      });
+    }
+
+    function getPetEmoji(id) {
+      return { slime: '💧', cat: '🐱', dragon: '🐉', cloud: '☁️', shiba: '🐕', owl: '🦉' }[id] || '✨';
+    }
+
+    function closeAllModals() {
+      closeDialogue();
+      closeShop();
+      closeTeacherModal();
+    }
+
+    /*************************************************************************
+     * 9. TEACHER QUESTION MANAGER (Single Add + CSV Import/Export)
+     *************************************************************************/
+    function openTeacherModal() {
+      SoundFX.click();
+      state.teacherOpen = true;
+      const modal = document.getElementById('teacherModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (state.teacherUnlocked) {
+        document.getElementById('teacherGate').classList.add('hidden');
+        document.getElementById('teacherContent').classList.remove('hidden');
+        document.getElementById('teacherContent').classList.add('flex');
+        renderTeacherList();
+      }
+    }
+
+    function closeTeacherModal() {
+      state.teacherOpen = false;
+      const modal = document.getElementById('teacherModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderTeacherList() {
+      document.getElementById('qCountSpan').textContent = state.questions.length;
+      const list = document.getElementById('tabList');
+      list.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+      state.questions.forEach((q, idx) => {
+        const item = document.createElement('div');
+        item.className = 'rounded-xl border border-[#b5874d] bg-white/80 p-2.5 flex items-start justify-between gap-2 text-xs sm:text-sm';
+        item.innerHTML = `
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-900 font-black text-[11px]">${ZONES[q.zone]?.name || q.zone}</span>
+              <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-black text-[11px]">${getTimeLabel(q.time)}</span>
+              <span class="font-black text-[#4d2a0d]">${q.npc}</span>
+              <span class="text-amber-700 font-bold">🪙${q.coins}</span>
+            </div>
+            <div class="font-bold text-[#2b1707]">${q.question}</div>
+            <div class="text-xs text-[#6e461f] mt-0.5">答案：<b>${letters[q.answer]} - ${q.options[q.answer]}</b></div>
+          </div>
+          <button class="del-q-btn shrink-0 px-2 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-red-800 font-black text-xs">刪除</button>
+        `;
+        item.querySelector('.del-q-btn').addEventListener('click', () => {
+          state.questions.splice(idx, 1);
+          saveQuestions();
+          rebuildNpcs();
+          renderTeacherList();
+          showToast('已刪除題目');
+        });
+        list.appendChild(item);
+      });
+    }
+
+    function normalizeZoneInput(val) {
+      const s = (val || '').trim();
+      if (s.includes('森林') || s === 'forest') return 'forest';
+      if (s.includes('書院') || s === 'academy') return 'academy';
+      if (s.includes('湖') || s === 'lake') return 'lake';
+      return 'plaza';
+    }
+
+    function normalizeTimeInput(val) {
+      const s = (val || '').trim();
+      if (s.includes('朝') || s.includes('早') || s === 'day') return 'day';
+      if (s.includes('黃昏') || s === 'dusk') return 'dusk';
+      if (s.includes('夜') || s === 'night') return 'night';
+      return 'all';
+    }
+
+    function initTeacherUI() {
+      document.getElementById('teacherBtn').addEventListener('click', openTeacherModal);
+      document.getElementById('closeTeacherBtn').addEventListener('click', closeTeacherModal);
+
+      document.getElementById('teacherUnlockBtn').addEventListener('click', () => {
+        const pin = document.getElementById('teacherPinInput').value.trim();
+        if (pin === '1234') {
+          state.teacherUnlocked = true;
+          document.getElementById('teacherGate').classList.add('hidden');
+          document.getElementById('teacherContent').classList.remove('hidden');
+          document.getElementById('teacherContent').classList.add('flex');
+          renderTeacherList();
+          SoundFX.correct();
+        } else {
+          SoundFX.wrong();
+          showToast('密碼不正確（示範密碼：1234）', 'bg-red-900 text-white border-red-400');
+        }
+      });
+
+      document.querySelectorAll('.teacher-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll('.teacher-tab').forEach((b) => {
+            b.classList.remove('bg-[#3d2410]', 'text-amber-200');
+            b.classList.add('bg-[#e2c693]', 'text-[#3d2410]');
+          });
+          btn.classList.add('bg-[#3d2410]', 'text-amber-200');
+          btn.classList.remove('bg-[#e2c693]', 'text-[#3d2410]');
+
+          document.getElementById('tabList').classList.toggle('hidden', tab !== 'list');
+          document.getElementById('tabAdd').classList.toggle('hidden', tab !== 'add');
+          document.getElementById('tabCsv').classList.toggle('hidden', tab !== 'csv');
+          document.getElementById('tabCsv').classList.toggle('flex', tab === 'csv');
+        });
+      });
+
+      document.getElementById('addQuestionForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = {
+          id: 'custom_' + Date.now(),
+          zone: document.getElementById('fZone').value,
+          time: document.getElementById('fTime').value,
+          npc: document.getElementById('fNpc').value.trim(),
+          coins: Number(document.getElementById('fCoins').value) || 25,
+          question: document.getElementById('fQuestion').value.trim(),
+          options: [
+            document.getElementById('fOptA').value.trim(),
+            document.getElementById('fOptB').value.trim(),
+            document.getElementById('fOptC').value.trim(),
+            document.getElementById('fOptD').value.trim()
+          ],
+          answer: Number(document.getElementById('fAnswer').value),
+          hint: document.getElementById('fHint').value.trim() || '再細心諗一諗！',
+          portrait: 'mage'
+        };
+        state.questions.push(q);
+        saveQuestions();
+        rebuildNpcs();
+        renderTeacherList();
+        e.target.reset();
+        document.getElementById('fCoins').value = 25;
+        SoundFX.correct();
+        showToast('✅ 已新增題目並更新到地圖！');
+      });
+
+      document.getElementById('fillCsvSampleBtn').addEventListener('click', () => {
+        document.getElementById('csvTextarea').value =
+          `古樹符文森林,全天候,森林守護者,「畫龍點睛」用來形容甚麼？,畫畫技巧很差,在關鍵處加上精彩一筆,做事不專心,害怕龍的人,B,30,想想最後那一點令條龍變生動的意思\n` +
+          `星光水晶書院,朝早,晨光導師,選出「高興」的近義詞：,傷心,愉快,生氣,害怕,B,25,兩個詞語意思要相近`;
+      });
+
+      document.getElementById('importCsvBtn').addEventListener('click', () => {
+        const text = document.getElementById('csvTextarea').value.trim();
+        if (!text) return;
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const imported = [];
+        const ansMap = { A: 0, B: 1, C: 2, D: 3, '0': 0, '1': 1, '2': 2, '3': 3 };
+
+        lines.forEach((line, i) => {
+          const cols = line.split(/,|\t/).map((c) => c.trim());
+          if (cols.length < 9) return;
+          const ansRaw = cols[8].toUpperCase();
+          imported.push({
+            id: 'csv_' + Date.now() + '_' + i,
+            zone: normalizeZoneInput(cols[0]),
+            time: normalizeTimeInput(cols[1]),
+            npc: cols[2] || '神秘法師',
+            question: cols[3],
+            options: [cols[4], cols[5], cols[6], cols[7]],
+            answer: ansMap[ansRaw] ?? 0,
+            coins: Number(cols[9]) || 25,
+            hint: cols[10] || '細心睇題目！',
+            portrait: ['mage', 'elder', 'elf', 'professor', 'fairy'][i % 5]
+          });
+        });
+
+        if (imported.length === 0) {
+          showToast('匯入失敗，請檢查逗號分隔格式', 'bg-red-900 text-white border-red-400');
+          return;
+        }
+        if (document.getElementById('csvReplaceCheckbox').checked) {
+          state.questions = imported;
+        } else {
+          state.questions.push(...imported);
+        }
+        saveQuestions();
+        rebuildNpcs();
+        renderTeacherList();
+        SoundFX.summon();
+        showToast(`🎉 成功匯入 ${imported.length} 題！`);
+      });
+
+      document.getElementById('exportCsvBtn').addEventListener('click', () => {
+        const letters = ['A', 'B', 'C', 'D'];
+        const rows = state.questions.map((q) =>
+          [
+            ZONES[q.zone]?.name || q.zone,
+            getTimeLabel(q.time),
+            q.npc,
+            q.question,
+            q.options[0], q.options[1], q.options[2], q.options[3],
+            letters[q.answer],
+            q.coins,
+            q.hint || ''
+          ].join(',')
+        );
+        const csv = rows.join('\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '小四中文_魔法陣題庫.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+        state.questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+        saveQuestions();
+        rebuildNpcs();
+        renderTeacherList();
+        showToast('↺ 已重設為預設小四中文題庫');
+      });
+    }
+
+    /*************************************************************************
+     * 10. UPDATE & RENDER LOOP
+     *************************************************************************/
+    let lastTime = 0;
+
+    function update(dt, now) {
+      // Movement
+      let dx = 0, dy = 0;
+      if (!state.dialogueOpen && !state.shopOpen && !state.teacherOpen) {
+        if (keys['w'] || keys['arrowup'] || touchDirs.up) dy -= 1;
+        if (keys['s'] || keys['arrowdown'] || touchDirs.down) dy += 1;
+        if (keys['a'] || keys['arrowleft'] || touchDirs.left) dx -= 1;
+        if (keys['d'] || keys['arrowright'] || touchDirs.right) dx += 1;
+      }
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        dx /= len;
+        dy /= len;
+        state.player.x += dx * state.player.speed * dt;
+        state.player.y += dy * state.player.speed * dt;
+        state.player.moving = true;
+        state.player.walkCycle += dt * 10;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          state.player.dir = dx > 0 ? 'right' : 'left';
+        } else {
+          state.player.dir = dy > 0 ? 'down' : 'up';
+        }
+
+        // Clamp to world bounds
+        state.player.x = Math.max(48, Math.min(WORLD_W - 48, state.player.x));
+        state.player.y = Math.max(48, Math.min(WORLD_H - 48, state.player.y));
+
+        // Record position history for pet following
+        const h = state.player.history;
+        const last = h[0];
+        if (!last || Math.hypot(state.player.x - last.x, state.player.y - last.y) > 4) {
+          h.unshift({ x: state.player.x, y: state.player.y });
+          if (h.length > 260) h.pop();
+        }
+      } else {
+        state.player.moving = false;
+      }
+
+      // Smooth camera tracking
+      const viewW = window.innerWidth;
+      const viewH = window.innerHeight;
+      const targetCamX = Math.max(0, Math.min(WORLD_W - viewW, state.player.x - viewW / 2));
+      const targetCamY = Math.max(0, Math.min(WORLD_H - viewH, state.player.y - viewH / 2));
+      state.camera.x += (targetCamX - state.camera.x) * Math.min(1, dt * 8);
+      state.camera.y += (targetCamY - state.camera.y) * Math.min(1, dt * 8);
+
+      // Find nearest interactable NPC
+      const interactables = [state.shopNpc, ...getVisibleNpcs()];
+      let nearest = null;
+      let minDist = 115;
+      for (const npc of interactables) {
+        const d = Math.hypot(state.player.x - npc.x, state.player.y - npc.y);
+        if (d < minDist) {
+          minDist = d;
+          nearest = npc;
+        }
+      }
+      state.nearbyNpc = nearest;
+      const interactBtn = document.getElementById('interactBtn');
+      interactBtn.style.opacity = nearest ? '1' : '0.45';
+      interactBtn.classList.toggle('animate-float', Boolean(nearest));
+
+      // Update zone name label smoothly
+      document.getElementById('zoneLabel').textContent = getZoneByPos(state.player.x, state.player.y).name;
+
+      // Update burst particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 120 * dt;
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+
+      // Ambient sparkles drift
+      state.ambientSparkles.forEach((s) => {
+        s.y -= s.speed * dt;
+        if (s.y < 0) s.y = WORLD_H;
+      });
+    }
+
+    function drawMagicCircle(x, y, radius, time, glowAlpha) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Soft arcane radial glow
+      const grad = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius * 1.18);
+      grad.addColorStop(0, `rgba(196, 181, 253, ${0.32 * glowAlpha})`);
+      grad.addColorStop(0.65, `rgba(129, 140, 248, ${0.18 * glowAlpha})`);
+      grad.addColorStop(1, 'rgba(129, 140, 248, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer rotating ring
+      ctx.rotate(time * 0.16);
+      ctx.strokeStyle = `rgba(253, 224, 71, ${0.55 + 0.35 * glowAlpha})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(192, 132, 252, ${0.5 + 0.35 * glowAlpha})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius - 16, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 6-pointed star geometry
+      for (let t = 0; t < 2; t++) {
+        ctx.beginPath();
+        for (let i = 0; i < 3; i++) {
+          const a = (Math.PI * 2 * i) / 3 + t * (Math.PI / 3);
+          const px = Math.cos(a) * (radius - 20);
+          const py = Math.sin(a) * (radius - 20);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.45 + 0.35 * glowAlpha})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // Inner rune dots
+      for (let i = 0; i < 12; i++) {
+        const a = (Math.PI * 2 * i) / 12;
+        ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#a5f3fc';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (radius - 8), Math.sin(a) * (radius - 8), 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawWorldBackground(now, glowAlpha) {
+      // Base enchanted meadow
+      ctx.fillStyle = '#2d5a42';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Forest zone tint
+      ctx.fillStyle = '#214d35';
+      ctx.fillRect(0, 0, 1080, 960);
+
+      // Crystal Academy marble terrace
+      ctx.fillStyle = '#47557a';
+      ctx.beginPath();
+      ctx.roundRect(1480, 60, 860, 760, 48);
+      ctx.fill();
+      ctx.strokeStyle = '#93c5fd';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      // Subtle marble tiles inside academy
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.14)';
+      ctx.lineWidth = 2;
+      for (let tx = 1520; tx < 2320; tx += 80) {
+        ctx.beginPath(); ctx.moveTo(tx, 90); ctx.lineTo(tx, 790); ctx.stroke();
+      }
+      for (let ty = 100; ty < 800; ty += 80) {
+        ctx.beginPath(); ctx.moveTo(1500, ty); ctx.lineTo(2320, ty); ctx.stroke();
+      }
+
+      // Emerald Lake water
+      const lakeGrad = ctx.createLinearGradient(0, 1260, 0, 1780);
+      lakeGrad.addColorStop(0, '#0e7490');
+      lakeGrad.addColorStop(0.5, '#0891b2');
+      lakeGrad.addColorStop(1, '#115e59');
+      ctx.fillStyle = lakeGrad;
+      ctx.beginPath();
+      ctx.roundRect(140, 1340, 2120, 420, 140);
+      ctx.fill();
+      ctx.strokeStyle = '#5eead4';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      // Animated water ripples
+      ctx.strokeStyle = 'rgba(165, 243, 252, 0.35)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 16; i++) {
+        const rx = 280 + ((i * 130) % 1820) + Math.sin(now * 0.9 + i) * 18;
+        const ry = 1410 + (i % 5) * 62;
+        ctx.beginPath();
+        ctx.moveTo(rx - 28, ry);
+        ctx.quadraticCurveTo(rx, ry - 6, rx + 28, ry);
+        ctx.stroke();
+      }
+
+      // Connecting Glowing Rune Paths
+      ctx.strokeStyle = '#d6c3a5';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 74;
+      ctx.beginPath();
+      ctx.moveTo(480, 440); ctx.lineTo(1200, 900); // Forest -> Plaza
+      ctx.moveTo(1920, 440); ctx.lineTo(1200, 900); // Academy -> Plaza
+      ctx.moveTo(1200, 900); ctx.lineTo(1200, 1400); // Plaza -> Lake dock
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(253, 224, 71, ${0.22 + 0.2 * glowAlpha})`;
+      ctx.setLineDash([12, 18]);
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Central Plaza Stone Platform
+      ctx.fillStyle = '#3f3856';
+      ctx.beginPath();
+      ctx.arc(1200, 900, 310, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#c4b5fd';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      // Grand Animated Magic Circle in Plaza
+      drawMagicCircle(1200, 900, 230, now, glowAlpha);
+
+      // Wooden Dock into Emerald Lake
+      ctx.fillStyle = '#925c31';
+      ctx.beginPath();
+      ctx.roundRect(1120, 1280, 160, 220, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#5c361a';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      for (let py = 1300; py < 1490; py += 22) {
+        ctx.beginPath(); ctx.moveTo(1124, py); ctx.lineTo(1276, py); ctx.stroke();
+      }
+    }
+
+    function drawTree(t) {
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      ctx.scale(t.scale, t.scale);
+      // Drop shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 22, 34, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Trunk
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(-10, -8, 20, 32);
+      // Layered foliage
+      ctx.fillStyle = t.hue;
+      ctx.beginPath(); ctx.arc(0, -24, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath(); ctx.arc(-12, -34, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(14, -30, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#86efac';
+      ctx.beginPath(); ctx.arc(0, -48, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCrystal(c, now, glowAlpha) {
+      const floatY = Math.sin(now * 2.2 + c.phase) * 6;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      // Pedestal
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath(); ctx.ellipse(0, 14, 20, 9, 0, 0, Math.PI * 2); ctx.fill();
+      // Glow
+      const grad = ctx.createRadialGradient(0, -20 + floatY, 4, 0, -20 + floatY, 54);
+      grad.addColorStop(0, `${c.color}${glowAlpha > 0.5 ? 'aa' : '55'}`);
+      grad.addColorStop(1, 'rgba(96, 165, 250, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(0, -20 + floatY, 54, 0, Math.PI * 2); ctx.fill();
+      // Diamond crystal
+      ctx.fillStyle = c.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -20 - c.size * 1.4 + floatY);
+      ctx.lineTo(c.size * 0.85, -20 + floatY);
+      ctx.lineTo(0, -20 + c.size * 1.1 + floatY);
+      ctx.lineTo(-c.size * 0.85, -20 + floatY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawLantern(l, now, glowAlpha) {
+      const flicker = 0.9 + Math.sin(now * 6 + l.phase) * 0.1;
+      ctx.save();
+      ctx.translate(l.x, l.y);
+      // Post
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-3, -24, 6, 30);
+      // Light halo
+      const grad = ctx.createRadialGradient(0, -26, 2, 0, -26, 56 * flicker);
+      grad.addColorStop(0, `rgba(253, 224, 71, ${0.75 * glowAlpha})`);
+      grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(0, -26, 56 * flicker, 0, Math.PI * 2); ctx.fill();
+      // Bulb
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(0, -26, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPlayer(now) {
+      const p = state.player;
+      const bob = p.moving ? Math.abs(Math.sin(p.walkCycle)) * 6 : Math.sin(now * 3) * 1.5;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.beginPath(); ctx.ellipse(0, 18, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Use custom PNG sprite if available
+      const pImg = spriteCache.player;
+      if (pImg) {
+        ctx.save();
+        if (p.dir === 'left') ctx.scale(-1, 1);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(pImg, -34, -54 - bob, 68, 72);
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
+      // Fallback procedural mage
+      // Body / Mage Cloak
+      ctx.fillStyle = '#4f46e5';
+      ctx.beginPath();
+      ctx.moveTo(-14, 14 - bob);
+      ctx.lineTo(14, 14 - bob);
+      ctx.lineTo(9, -12 - bob);
+      ctx.lineTo(-9, -12 - bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Head
+      ctx.fillStyle = '#ffe0bd';
+      ctx.beginPath(); ctx.arc(0, -18 - bob, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#5c3a21';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Eyes
+      const ex = p.dir === 'left' ? -3 : p.dir === 'right' ? 3 : 0;
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(-4 + ex, -18 - bob, 2, 0, Math.PI * 2);
+      ctx.arc(4 + ex, -18 - bob, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pointed Apprentice Hat
+      ctx.fillStyle = '#3730a3';
+      ctx.beginPath();
+      ctx.ellipse(0, -26 - bob, 19, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-12, -26 - bob);
+      ctx.lineTo(2, -48 - bob);
+      ctx.lineTo(12, -26 - bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Glowing Staff
+      const sx = p.dir === 'left' ? -19 : 19;
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(sx, 14 - bob); ctx.lineTo(sx, -24 - bob); ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(sx, -26 - bob, 5.5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawPets(now) {
+      state.ownedPets.forEach((petId, idx) => {
+        const petDef = PET_CATALOG.find((p) => p.id === petId);
+        if (!petDef) return;
+        const targetIndex = (idx + 1) * 14;
+        const hist = state.player.history[targetIndex] || {
+          x: state.player.x - (idx + 1) * 34,
+          y: state.player.y + 10
+        };
+        const bounce = petDef.bounce === 'float'
+          ? Math.sin(now * 3.5 + idx) * 7 - 10
+          : Math.abs(Math.sin(now * 5 + idx)) * 6;
+
+        ctx.save();
+        ctx.translate(hist.x, hist.y);
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath(); ctx.ellipse(0, 12, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+        // Glow halo
+        ctx.fillStyle = `${petDef.color}55`;
+        ctx.beginPath(); ctx.arc(0, -4 - bounce, 18, 0, Math.PI * 2); ctx.fill();
+
+        const petImg = spriteCache[petId];
+        if (petImg) {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(petImg, -22, -26 - bounce, 44, 44);
+        } else {
+          // Cute pet emoji rendered crisply
+          ctx.font = '26px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(getPetEmoji(petId), 0, -4 - bounce);
+        }
+        ctx.restore();
+      });
+    }
+
+    function drawNpc(npc, now) {
+      const bob = Math.sin(now * 2.5 + (npc.bobOffset || 0)) * 2.5;
+      const isNear = state.nearbyNpc && state.nearbyNpc.id === npc.id;
+      const isDone = !npc.isShop && state.answeredIds.includes(npc.id);
+
+      ctx.save();
+      ctx.translate(npc.x, npc.y);
+
+      // Highlight ring when player is near
+      if (isNear) {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.ellipse(0, 16, 26, 12, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath(); ctx.ellipse(0, 16, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+      const npcKey = npc.isShop ? 'shopkeeper' : (npc.portrait || 'mage');
+      const nImg = spriteCache[npcKey];
+      if (nImg) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(nImg, -32, -52 - bob, 64, 68);
+      } else {
+        // Fallback robe body
+        ctx.fillStyle = npc.isShop ? '#d97706' : isDone ? '#059669' : '#7c3aed';
+        ctx.beginPath();
+        ctx.moveTo(-14, 14 - bob);
+        ctx.lineTo(14, 14 - bob);
+        ctx.lineTo(10, -14 - bob);
+        ctx.lineTo(-10, -14 - bob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Head
+        ctx.fillStyle = '#ffe0bd';
+        ctx.beginPath(); ctx.arc(0, -20 - bob, 11, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Overhead Badge (! or ✓ or 🐾)
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      if (npc.isShop) {
+        ctx.fillText('🐾', 0, -44 - bob);
+      } else if (isDone) {
+        ctx.fillStyle = '#4ade80';
+        ctx.fillText('✓', 0, -42 - bob);
+      } else {
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('❗', 0, -42 - bob * 1.6);
+      }
+
+      // Name pill
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      const label = npc.isShop ? npc.name : npc.npc;
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(20, 18, 38, 0.78)';
+      ctx.beginPath(); ctx.roundRect(-tw / 2 - 7, 22, tw + 14, 20, 8); ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillText(label, 0, 36);
+
+      // Floating interact prompt when nearby
+      if (isNear) {
+        const prompt = npc.isShop ? '點擊 / 按 E 逛靈獸店' : '點擊 / 按 E 對話答題';
+        const pw = ctx.measureText(prompt).width;
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.95)';
+        ctx.beginPath(); ctx.roundRect(-pw / 2 - 10, -76 - bob, pw + 20, 24, 10); ctx.fill();
+        ctx.fillStyle = '#3b2004';
+        ctx.fillText(prompt, 0, -60 - bob);
+      }
+
+      ctx.restore();
+    }
+
+    function drawMinimap() {
+      const mw = minimapCanvas.width;
+      const mh = minimapCanvas.height;
+      const sx = mw / WORLD_W;
+      const sy = mh / WORLD_H;
+
+      mctx.clearRect(0, 0, mw, mh);
+      // Base
+      mctx.fillStyle = '#1e3a2f';
+      mctx.fillRect(0, 0, mw, mh);
+      // Plaza
+      mctx.fillStyle = '#6d28d9';
+      mctx.beginPath(); mctx.arc(1200 * sx, 900 * sy, 18, 0, Math.PI * 2); mctx.fill();
+      // Academy
+      mctx.fillStyle = '#3b82f6';
+      mctx.fillRect(1480 * sx, 60 * sy, 860 * sx, 760 * sy);
+      // Lake
+      mctx.fillStyle = '#0d9488';
+      mctx.fillRect(140 * sx, 1340 * sy, 2120 * sx, 420 * sy);
+
+      // Shop NPC
+      mctx.fillStyle = '#f59e0b';
+      mctx.beginPath(); mctx.arc(state.shopNpc.x * sx, state.shopNpc.y * sy, 4, 0, Math.PI * 2); mctx.fill();
+
+      // Visible Question NPCs
+      getVisibleNpcs().forEach((n) => {
+        const done = state.answeredIds.includes(n.id);
+        mctx.fillStyle = done ? '#4ade80' : '#fde047';
+        mctx.beginPath(); mctx.arc(n.x * sx, n.y * sy, 3.2, 0, Math.PI * 2); mctx.fill();
+      });
+
+      // Player
+      mctx.fillStyle = '#ffffff';
+      mctx.strokeStyle = '#ef4444';
+      mctx.lineWidth = 2;
+      mctx.beginPath(); mctx.arc(state.player.x * sx, state.player.y * sy, 4, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+    }
+
+    function render(now) {
+      const viewW = window.innerWidth;
+      const viewH = window.innerHeight;
+      const mode = TIME_MODES[state.timeIndex];
+
+      ctx.clearRect(0, 0, viewW, viewH);
+      ctx.save();
+      ctx.translate(-state.camera.x, -state.camera.y);
+
+      // Ground, paths, grand magic circle, lake
+      drawWorldBackground(now, mode.glowAlpha);
+
+      // Props
+      trees.forEach(drawTree);
+      crystals.forEach((c) => drawCrystal(c, now, mode.glowAlpha));
+      lanterns.forEach((l) => drawLantern(l, now, mode.glowAlpha));
+
+      // Y-sort entities (pets, NPCs, player) for natural 2.5D depth
+      const entities = [];
+      entities.push({ y: state.shopNpc.y, draw: () => drawNpc(state.shopNpc, now) });
+      getVisibleNpcs().forEach((n) => entities.push({ y: n.y, draw: () => drawNpc(n, now) }));
+      entities.push({ y: state.player.y - 2, draw: () => drawPets(now) });
+      entities.push({ y: state.player.y, draw: () => drawPlayer(now) });
+      entities.sort((a, b) => a.y - b.y);
+      entities.forEach((e) => e.draw());
+
+      // Floating ambient sparkles
+      state.ambientSparkles.forEach((s) => {
+        const a = (0.3 + 0.7 * Math.abs(Math.sin(now * 2 + s.phase))) * mode.glowAlpha;
+        ctx.fillStyle = s.color;
+        ctx.globalAlpha = a;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // Celebration burst particles
+      state.particles.forEach((p) => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+
+      // Dynamic Day / Dusk / Night Lighting Overlay
+      ctx.fillStyle = mode.overlay;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      drawMinimap();
+    }
+
+    function gameLoop(ts) {
+      const now = ts * 0.001;
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTime) * 0.001));
+      lastTime = ts;
+      update(dt, now);
+      render(now);
+      requestAnimationFrame(gameLoop);
+    }
+
+    /*************************************************************************
+     * 11. BOOTSTRAP & UI LISTENERS
+     *************************************************************************/
+    window.onload = function () {
+      resizeCanvas();
+      preloadSprites();
+      generateWorldProps();
+      loadSaveData();
+      loadQuestions();
+      rebuildNpcs();
+      initTeacherUI();
+
+      document.getElementById('timeToggleBtn').addEventListener('click', () => {
+        SoundFX.click();
+        state.timeIndex = (state.timeIndex + 1) % TIME_MODES.length;
+        updateHUD();
+        const mode = TIME_MODES[state.timeIndex];
+        showToast(`${mode.icon} 已切換到「${mode.label}」，快啲四周圍睇下有冇新 NPC 出現！`);
+      });
+
+      document.getElementById('shopBtn').addEventListener('click', () => {
+        SoundFX.click();
+        openShop();
+      });
+      document.getElementById('closeShopBtn').addEventListener('click', closeShop);
+      document.getElementById('closeDialogueBtn').addEventListener('click', closeDialogue);
+      document.getElementById('dialogueActionBtn').addEventListener('click', closeDialogue);
+
+      document.getElementById('muteBtn').addEventListener('click', () => {
+        const isMuted = SoundFX.toggleMute();
+        document.getElementById('muteIcon').textContent = isMuted ? '🔇' : '🔊';
+      });
+
+      document.getElementById('togglePadBtn').addEventListener('click', () => {
+        document.getElementById('touchControls').classList.toggle('hidden');
+      });
+
+      updateHUD();
+      lastTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
