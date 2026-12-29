@@ -1076,7 +1076,25 @@
       state.activeNpc = npc;
       state.dialogueOpen = true;
 
-      document.getElementById('npcPortraitBox').innerHTML = getPortraitSVG(npc.portrait);
+     const PORTRAIT_PATHS = {
+  mage: './assets/portraits/portrait_player.png',
+  elder: './assets/portraits/portrait_elder.png',
+  elf: './assets/portraits/portrait_elder.png',
+  professor: './assets/portraits/portrait_scholar.png',
+  librarian: './assets/portraits/portrait_scholar.png',
+  fairy: './assets/portraits/portrait_elder.png',
+  fisher: './assets/portraits/portrait_merchant.png',
+  oracle: './assets/portraits/portrait_elder.png',
+  shopkeeper: './assets/portraits/portrait_merchant.png'
+};
+
+const portraitBox = document.getElementById('npcPortraitBox');
+const portraitSrc = PORTRAIT_PATHS[npc.portrait];
+if (portraitSrc) {
+  portraitBox.innerHTML = `<img src="${portraitSrc}" alt="${npc.npc}" class="w-full h-full object-cover" style="image-rendering: pixelated;" onerror="this.parentElement.innerHTML = getPortraitSVG('${npc.portrait}');" />`;
+} else {
+  portraitBox.innerHTML = getPortraitSVG(npc.portrait);
+}
       document.getElementById('npcNameBadge').textContent = npc.npc;
       document.getElementById('npcMetaBadge').textContent = (ZONES[npc.zone]?.name || '魔法世界');
       const alreadyDone = state.answeredIds.includes(npc.id);
@@ -2093,6 +2111,7 @@
       cloud: "./assets/monsters/cloud.png",
       shiba: "./assets/monsters/shiba.png",
       owl: "./assets/monsters/owl.png",
+       };
   </script>
 </body>
 </html>
