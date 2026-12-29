@@ -1076,7 +1076,7 @@
       state.activeNpc = npc;
       state.dialogueOpen = true;
 
-     const PORTRAIT_PATHS = {
+const PORTRAIT_PATHS = {
   mage: './assets/portraits/portrait_player.png',
   elder: './assets/portraits/portrait_elder.png',
   elf: './assets/portraits/portrait_elder.png',
@@ -1089,11 +1089,21 @@
 };
 
 const portraitBox = document.getElementById('npcPortraitBox');
+portraitBox.innerHTML = '';
 const portraitSrc = PORTRAIT_PATHS[npc.portrait];
 if (portraitSrc) {
-  portraitBox.innerHTML = `<img src="${portraitSrc}" alt="${npc.npc}" class="w-full h-full object-cover" style="image-rendering: pixelated;" onerror="this.parentElement.innerHTML = getPortraitSVG('${npc.portrait}');" />`;
+  const img = document.createElement('img');
+  img.src = portraitSrc;
+  img.alt = npc.npc;
+  img.className = 'w-full h-full object-cover';
+  img.style.imageRendering = 'pixelated';
+  img.addEventListener('error', () => {
+    portraitBox.innerHTML = getPortraitSVG(npc.portrait);
+  }, { once: true });
+  portraitBox.appendChild(img);
 } else {
   portraitBox.innerHTML = getPortraitSVG(npc.portrait);
+}
 }
       document.getElementById('npcNameBadge').textContent = npc.npc;
       document.getElementById('npcMetaBadge').textContent = (ZONES[npc.zone]?.name || '魔法世界');
@@ -2100,18 +2110,6 @@ if (portraitSrc) {
       lastTime = performance.now();
       requestAnimationFrame(gameLoop);
     };
-     const SPRITE_PATHS = {
-      player: "./assets/sprites/player.png",
-      npc_elder: "./assets/sprites/npc_elder.png",
-      npc_merchant: "./assets/sprites/npc_merchant.png",
-      npc_scholar: "./assets/sprites/npc_scholar.png",
-      slime: "./assets/monsters/slime.png",
-      cat: "./assets/monsters/cat.png",
-      dragon: "./assets/monsters/dragon.png",
-      cloud: "./assets/monsters/cloud.png",
-      shiba: "./assets/monsters/shiba.png",
-      owl: "./assets/monsters/owl.png",
-       };
   </script>
 </body>
 </html>
